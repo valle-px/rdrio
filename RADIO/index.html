@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>apollo::radio</title>
+<script src="https://cdn.apollo.rio.br/v1.0.0/core.js" fetchpriority="high"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300..700&family=Space+Mono:ital,wght@0,400;0,700;1,400;1,700&display=swap');
+:root{
+  --ff-main:"Space Grotesk",system-ui,sans-serif;
+  --ff-mono:"Space Mono",monospace;
+  --primary:#f45f00;
+  --txt-rgb:19,21,23;
+  --txt-color:rgba(var(--txt-rgb),.77);
+  --txt-heading:rgba(var(--txt-rgb),.9);
+  --txt-muted:rgba(var(--txt-rgb),.3);
+  --muted:rgba(var(--txt-rgb),.45);
+  --bg:#fff;
+  --surface:rgba(0,0,0,.02);
+  --surface-hover:rgba(0,0,0,.06);
+  --border:rgba(0,0,0,.16);
+  --border-h:rgba(0,0,0,.22);
+  --r-xs:6px;--r-sm:10px;--r-lg:24px;
+  --ease:cubic-bezier(.25,1,.5,1);
+}
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box;}
+body{
+  background:var(--bg);color:var(--txt-color);font-family:var(--ff-main);
+  min-height:100dvh;display:flex;align-items:center;justify-content:center;
+  padding:80px 20px 20px;-webkit-font-smoothing:antialiased;overflow-x:hidden;
+}
+
+/* ── INTRO ── */
+#introOverlay{
+  position:fixed;inset:0;background:#000;z-index:9999;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2rem;
+  transition:opacity .6s ease;
+}
+.intro-label{font-family:var(--ff-mono);font-size:10px;letter-spacing:.35em;text-transform:uppercase;color:rgba(255,255,255,.4);user-select:none;}
+.intro-btn{
+  font-family:var(--ff-mono);font-size:11px;letter-spacing:.25em;text-transform:uppercase;
+  color:rgba(255,255,255,.85);background:none;border:1px solid rgba(255,255,255,.25);
+  padding:14px 48px;border-radius:2px;cursor:pointer;transition:border-color .3s,color .3s,box-shadow .3s;
+}
+.intro-btn:hover{border-color:var(--primary);color:var(--primary);box-shadow:0 0 24px rgba(244,95,0,.15);}
+.intro-btn:active{transform:scale(.96);}
+
+/* ── PRELOADER ── */
+#apolloPreloader{
+  position:fixed;inset:0;background:#000;z-index:9998;
+  display:none;align-items:center;justify-content:center;flex-direction:column;gap:1rem;
+}
+.apollo-counter{font-family:var(--ff-mono);font-size:16px;letter-spacing:.08em;color:rgba(255,255,255,.7);}
+.apollo-counter-label{font-family:var(--ff-mono);font-size:9px;letter-spacing:.25em;text-transform:uppercase;color:rgba(255,255,255,.2);}
+
+/* ── PLAYER WRAPPER ── */
+#arWrap{opacity:0;width:100%;max-width:440px;}
+
+/* ── ENCLOSURE ── */
+.ar{
+  width:100%;background:rgba(0,0,0,.02);border:1px solid var(--border);
+  border-radius:var(--r-lg);position:relative;
+  box-shadow:0 16px 40px -8px rgba(0,0,0,.06);transition:box-shadow .8s var(--ease),border-color .4s;
+}
+.ar::before{
+  content:'';position:absolute;inset:-1px;border-radius:var(--r-lg);padding:1px;
+  background:linear-gradient(160deg,rgba(0,0,0,.14) 0%,transparent 40%,transparent 60%,rgba(244,95,0,.05) 100%);
+  -webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
+  -webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none;
+}
+.ar-screen{opacity:.5;filter:grayscale(100%);transition:filter .3s,opacity .3s;}
+.ar.on{box-shadow:0 16px 50px -10px rgba(244,95,0,.15);border-color:rgba(244,95,0,.2);}
+.ar.on::before{background:linear-gradient(160deg,rgba(0,0,0,.14) 0%,transparent 40%,transparent 60%,rgba(244,95,0,.4) 100%);}
+.ar.on .ar-screen{opacity:1;filter:none;}
+
+/* ── HEAD ── */
+.ar-head{display:flex;align-items:center;justify-content:space-between;padding:16px 20px 0;}
+.ar-brand{font-family:var(--ff-mono);font-size:11px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:var(--txt-muted);}
+.ar-status-wrap{display:flex;gap:12px;align-items:center;}
+.sys-badge{font-family:var(--ff-mono);font-size:9px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--txt-muted);border:1px solid var(--border);padding:4px 8px;border-radius:var(--r-xs);transition:all .3s;}
+.sys-badge.live{color:var(--primary);border-color:rgba(244,95,0,.3);background:rgba(244,95,0,.05);}
+.sys-badge.err{color:#dc2626;border-color:rgba(220,38,38,.3);background:rgba(220,38,38,.05);}
+.ar-live{display:flex;align-items:center;gap:6px;font-family:var(--ff-mono);font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--txt-muted);transition:color .3s;}
+.ar.on .ar-live{color:var(--primary);}
+.ar-dot{width:6px;height:6px;background:var(--txt-muted);border-radius:50%;transition:background .3s;}
+.ar.on .ar-dot{background:var(--primary);box-shadow:0 0 10px rgba(244,95,0,.8);}
+
+/* ── WAVE ── */
+.ar-wave{padding:24px 20px 0;display:flex;align-items:flex-end;justify-content:center;gap:4px;height:80px;overflow:hidden;}
+.ar-bar{width:4px;height:4px;background:var(--txt-muted);border-radius:2px;opacity:.3;transform-origin:bottom;}
+.ar.on .ar-bar{background:var(--primary);opacity:.85;box-shadow:0 0 12px rgba(244,95,0,.4);}
+
+/* ── INFO ── */
+.ar-info{padding:20px 20px 0;text-align:center;min-height:70px;transition:opacity .25s;}
+.ar-info.fade{opacity:0;}
+.ar-title{font-size:22px;font-weight:800;line-height:1.2;letter-spacing:-.02em;color:var(--txt-heading);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.ar-artist{font-size:14px;font-weight:500;color:var(--muted);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:var(--ff-mono);}
+
+/* ── PROGRESS ── */
+.ar-prog-wrap{padding:16px 20px 0;display:flex;align-items:center;gap:10px;}
+.ar-elap{font-family:var(--ff-mono);font-size:9px;color:var(--txt-muted);min-width:32px;}
+.ar-bar-bg{flex:1;height:4px;background:var(--border);border-radius:2px;overflow:hidden;}
+.ar-bar-fg{height:100%;width:0%;background:linear-gradient(90deg,var(--primary),#ff8a4c);border-radius:2px;transition:width .4s linear;}
+.ar-dur{font-family:var(--ff-mono);font-size:9px;color:var(--txt-muted);min-width:32px;text-align:right;}
+
+/* ── CONTROLS ── */
+.ar-ctrl{display:flex;align-items:center;justify-content:center;padding:16px 20px 20px;gap:24px;}
+.ar-badge{font-family:var(--ff-mono);font-size:9px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);padding:4px 10px;border:1px solid var(--border);border-radius:12px;min-width:72px;text-align:center;user-select:none;transition:all .3s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:130px;}
+.ar.on .ar-badge.prog{color:var(--primary);border-color:rgba(244,95,0,.25);background:rgba(244,95,0,.04);}
+.ar-play{
+  width:64px;height:64px;border-radius:50%;background:var(--surface-hover);border:1px solid var(--border);
+  cursor:pointer;display:flex;align-items:center;justify-content:center;
+  transition:all .3s cubic-bezier(.175,.885,.32,1.275);flex-shrink:0;
+}
+.ar.on .ar-play{background:var(--primary);border-color:var(--primary);box-shadow:0 8px 24px rgba(244,95,0,.3);}
+.ar-play:hover{transform:scale(1.08);}
+.ar-play:active{transform:scale(.94);}
+.ar-play svg{width:24px;height:24px;fill:var(--txt-color);stroke:none;margin-left:2px;transition:fill .3s;}
+.ar.on .ar-play svg{fill:#fff;}
+
+/* ── NXT ── */
+.ar-nxt{padding:12px 20px 20px;text-align:center;border-top:1px solid var(--border);margin-top:8px;}
+.ar-nxt-l{font-family:var(--ff-mono);font-size:9px;font-weight:700;letter-spacing:.15em;text-transform:uppercase;color:var(--muted);margin-bottom:4px;}
+.ar-nxt-t{font-size:13px;color:var(--txt-heading);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:20px;}
+
+/* ── ERROR ── */
+.ar-err{text-align:center;font-family:var(--ff-mono);font-size:10px;font-weight:700;color:#dc2626;max-height:0;overflow:hidden;transition:all .4s var(--ease);}
+.ar-err.on{max-height:40px;padding:0 20px 14px;}
+
+/* ── SC IFRAME ── */
+#sc-deck{display:none;position:absolute;width:1px;height:1px;}
+</style>
+</head>
+<body>
+
+<!-- INTRO -->
+<div id="introOverlay">
+  <p class="intro-label">Enter Experience</p>
+  <button class="intro-btn" id="startBtn">START</button>
+</div>
+
+<!-- PRELOADER -->
+<div id="apolloPreloader">
+  <span class="apollo-counter" id="apolloCounter">[000]</span>
+  <span class="apollo-counter-label">apollo::radio — inicializando</span>
+</div>
+
+<!-- ROBOTIC SOUNDS -->
+<audio id="sndClick" preload="auto"><source src="https://assets.codepen.io/7558/preloader-2s-001.mp3" type="audio/mpeg"></audio>
+<audio id="sndLoad"  preload="auto"><source src="https://assets.codepen.io/7558/preloader-5s-001.mp3" type="audio/mpeg"></audio>
+
+<!-- PLAYER -->
+<div id="arWrap">
+  <div class="ar" id="ar">
+    <div class="ar-screen">
+
+      <div class="ar-head">
+        <span class="ar-brand">apollo::radio</span>
+        <div class="ar-status-wrap">
+          <span class="sys-badge" id="sysState">STANDBY</span>
+          <div class="ar-live" id="xLive">
+            <span class="ar-dot" id="liveDot"></span>
+            <span id="liveText">PRONTO</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="ar-wave" id="xWave"></div>
+
+      <div class="ar-info" id="xInfo">
+        <div class="ar-title"  id="xTitle">Carregando...</div>
+        <div class="ar-artist" id="xArtist">Sincronizando</div>
+      </div>
+
+      <div class="ar-prog-wrap">
+        <span class="ar-elap" id="xElap">0:00</span>
+        <div class="ar-bar-bg"><div class="ar-bar-fg" id="xBar"></div></div>
+        <span class="ar-dur"  id="xDur">0:00</span>
+      </div>
+
+    </div>
+
+    <div class="ar-ctrl">
+      <span class="ar-badge prog" id="xProg">—</span>
+      <button class="ar-play" id="xBtn" aria-label="Tocar rádio">
+        <svg viewBox="0 0 24 24" id="xIco"><polygon points="6,3 20,12 6,21"></polygon></svg>
+      </button>
+      <span class="ar-badge" id="xBlk">HQ</span>
+    </div>
+
+    <div class="ar-nxt">
+      <div class="ar-nxt-l">A Seguir</div>
+      <div class="ar-nxt-t" id="xNxt">—</div>
+    </div>
+
+    <div class="ar-err" id="xErr"></div>
+  </div>
+</div>
+
+<!-- Animação das barras via CSS vars setadas pelo radio-apollo.js initViz() -->
+<style>
+@keyframes ar-pulse{0%,100%{height:var(--lo,4px)}50%{height:var(--hi,24px)}}
+.ar.on .ar-bar{animation:ar-pulse var(--s,.6s) var(--d,0s) ease-in-out infinite;}
+</style>
+
+<!-- ENGINE: Web Audio API + OAuth SoundCloud + WAM 20s crossfade real -->
+<script src="radio-apollo.js"></script>
+
+<script>
+/* ═══════════════════════════════════════════════════════════════
+   INTRO — START → play() imediato (vol=0) → counter → fadeIn()
+   ═══════════════════════════════════════════════════════════════
+   play() chamado DENTRO do click handler — Web Audio resume
+   acontece no gesto do usuário, sem setTimeout, sem bloqueio.
+   ═══════════════════════════════════════════════════════════════ */
+;(function(){
+'use strict';
+var overlay   = document.getElementById('introOverlay');
+var preloader = document.getElementById('apolloPreloader');
+var counter   = document.getElementById('apolloCounter');
+var wrap      = document.getElementById('arWrap');
+var sndClick  = document.getElementById('sndClick');
+var sndLoad   = document.getElementById('sndLoad');
+var started   = false;
+
+document.getElementById('startBtn').addEventListener('click', function(){
+  if(started) return;
+  started = true;
+
+  /* 1. play() AQUI — AudioContext.resume() dentro do gesto do usuário
+        gain=0 (vol silencioso durante o counter)                       */
+  if(window.apolloRadio) window.apolloRadio.play();
+
+  /* 2. Sons de UI */
+  if(sndClick){ sndClick.currentTime=0; sndClick.play().catch(function(){}); }
+
+  /* 3. Esconde intro */
+  overlay.style.transition='opacity .5s';
+  overlay.style.opacity='0';
+  setTimeout(function(){ overlay.style.display='none'; }, 500);
+
+  /* 4. Mostra preloader + som robótico */
+  preloader.style.display='flex';
+  if(sndLoad){ sndLoad.currentTime=0; sndLoad.play().catch(function(){}); }
+
+  /* 5. Counter [000]→[100] @ 50ms (~5s) */
+  var n=0;
+  var tid=setInterval(function(){
+    n++;
+    counter.textContent='['+String(n).padStart(3,'0')+']';
+    if(n>=100){
+      clearInterval(tid);
+      if(sndLoad){ sndLoad.pause(); sndLoad.currentTime=0; }
+
+      /* 6. Player aparece */
+      if(typeof gsap!=='undefined'){
+        gsap.to(preloader,{y:-60,opacity:0,duration:.8,ease:'power2.inOut',
+          onComplete:function(){ preloader.style.display='none'; }});
+        gsap.fromTo(wrap,{opacity:0,y:30},{opacity:1,y:0,duration:1.1,delay:.2,ease:'power3.out'});
+      } else {
+        preloader.style.display='none';
+        wrap.style.opacity='1';
+      }
+
+      /* 7. Fade-in de volume — AudioBuffer já resolvido desde o clique */
+      if(window.apolloRadio) window.apolloRadio.fadeIn(3000);
+    }
+  }, 50);
+});
+}());
+</script>
+</body>
+</html>

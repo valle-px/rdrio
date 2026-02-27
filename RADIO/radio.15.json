@@ -1,0 +1,35 @@
+[
+    {
+        "init": 0,
+        "end": 2433,
+        "time": 2433,
+        "by": "sc",
+        "url": "https://soundcloud.com/hnrwhy/09-afro-latin-brazilian-house-from-the-mix-archive",
+        "title": "Brazilian Vibes",
+        "dj": "DJ SirHRNY",
+        "prog": "Special DJ guest",
+        "ref": "15-001"
+    },
+    {
+        "init": 2433,
+        "end": 6154,
+        "time": 3721,
+        "by": "sc",
+        "url": "https://soundcloud.com/said-chaara-177197331/afro-house-brazilian-vibes",
+        "title": "Brazilian Vibes",
+        "dj": "DJ SAID CHAARA",
+        "prog": "Special DJ guest",
+        "ref": "15-001"
+    },
+    {
+        "init": 6154,
+        "end": 10800,
+        "time": 4646,
+        "by": "sc",
+        "url": "https://soundcloud.com/patty-odonoghue/2025-afro-house-mix-latin-and-brazilian-afro-house",
+        "title": "Brazilian Vibes",
+        "dj": "DJ Padro",
+        "prog": "Special DJ guest",
+        "ref": "15-001"
+    }
+]
